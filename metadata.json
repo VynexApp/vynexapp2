@@ -1,0 +1,6 @@
+{
+  "name": "VYNEX",
+  "description": "One Platform. Every Connection. Global social media ecosystem combining private messaging, stories, short videos, WebRTC voice and video calls, unique VYNEX IDs, and 50-language translation.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
