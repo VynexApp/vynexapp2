@@ -10,7 +10,7 @@ import {
   recordStoryView,
   sendMessage,
 } from '../services/vynexService.ts';
-import { TranslateInline, VynexAvatar } from './VynexCommon.tsx';
+import { MediaImage, MediaVideo, TranslateInline, VynexAvatar } from './VynexCommon.tsx';
 
 export function StoriesBar({
   stories,
@@ -235,15 +235,22 @@ function StoryViewerModal({
           style={active.type === 'text' ? { backgroundColor: active.bgColor || '#1e1b4b' } : undefined}
         >
           {active.type === 'photo' && active.mediaUrl && (
-            <img
+            <MediaImage
               src={active.mediaUrl}
               alt={active.textContent || active.authorDisplayName}
-              referrerPolicy="no-referrer"
               className="w-full h-full object-cover"
+              fallbackClassName="w-full h-full"
             />
           )}
           {active.type === 'video' && active.mediaUrl && (
-            <video src={active.mediaUrl} autoPlay playsInline loop controls className="w-full h-full object-cover" />
+            <MediaVideo
+              src={active.mediaUrl}
+              autoPlay
+              playsInline
+              loop
+              controls
+              className="w-full h-full object-cover"
+            />
           )}
           {active.type === 'text' && (
             <div className="p-8 text-center max-w-sm space-y-3">

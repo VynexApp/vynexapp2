@@ -22,6 +22,7 @@ import {
   toggleSavePost,
   unfollowUser,
 } from '../services/vynexService.ts';
+import { useMediaSrc } from '../services/api.ts';
 import { TranslateInline, VynexAvatar } from './VynexCommon.tsx';
 
 export function ShortVideosView({
@@ -93,6 +94,7 @@ function ShortVideoReel({
   onSelectUser: (uid: string) => void;
 }) {
   const { t, formatNumber } = useI18n();
+  const resolvedVideoSrc = useMediaSrc(video.mediaUrl);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [liked, setLiked] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -166,7 +168,7 @@ function ShortVideoReel({
       <div className="relative w-full max-w-[400px] h-full max-h-[760px] aspect-[9/16] rounded-3xl overflow-hidden bg-black border border-neutral-800 shadow-2xl">
         <video
           ref={videoRef}
-          src={video.mediaUrl}
+          src={resolvedVideoSrc || undefined}
           loop
           muted={muted}
           playsInline

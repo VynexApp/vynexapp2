@@ -4,7 +4,7 @@ import type { FollowRecord, PostItem, PublicProfile } from '../types/vynex.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
 import { followUser, unfollowUser } from '../services/vynexService.ts';
 import { PostCard } from './PostCard.tsx';
-import { VynexAvatar } from './VynexCommon.tsx';
+import { MediaVideo, VynexAvatar } from './VynexCommon.tsx';
 
 export function ExploreView({
   posts,
@@ -210,7 +210,13 @@ export function ExploreView({
                 onClick={onOpenVideos}
                 className="relative aspect-[9/14] rounded-2xl overflow-hidden bg-black border border-neutral-200 dark:border-neutral-800 group cursor-pointer text-left"
               >
-                <video src={v.mediaUrl} muted playsInline className="w-full h-full object-cover" />
+                <MediaVideo
+                  src={v.mediaUrl}
+                  muted
+                  controls={false}
+                  playsInline
+                  className="w-full h-full object-cover"
+                />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent p-3 flex flex-col justify-end text-white">
                   <div className="flex items-center gap-1 text-[11px] font-medium">
                     <Film className="w-3.5 h-3.5" />

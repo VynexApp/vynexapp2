@@ -1,7 +1,7 @@
 import type { Timestamp } from 'firebase/firestore';
 
 export type AppTheme = 'light' | 'dark' | 'system';
-export type PostType = 'photo' | 'video' | 'short_video';
+export type PostType = 'text' | 'photo' | 'video' | 'short_video';
 export type StoryType = 'photo' | 'video' | 'text';
 export type StoryPrivacy = 'everyone' | 'followers' | 'close_friends' | 'selected';
 export type MessageType = 'text' | 'image' | 'video' | 'file' | 'voice' | 'story_reply';
@@ -188,7 +188,10 @@ export interface NotificationItem {
     | 'message'
     | 'incoming_call'
     | 'missed_call'
-    | 'group_invite';
+    | 'group_invite'
+    | 'pulse_like'
+    | 'pulse_reply'
+    | 'pulse_repost';
   entityId?: string;
   title: string;
   body?: string;
@@ -200,10 +203,78 @@ export interface NotificationItem {
 export interface ReportItem {
   id: string;
   reporterId: string;
-  targetType: 'user' | 'post' | 'comment';
+  targetType: 'user' | 'post' | 'comment' | 'pulse' | 'topic_message';
   targetId: string;
   reason: string;
   status: 'open' | 'resolved' | 'dismissed';
   createdAt: Timestamp;
   updatedAt: Timestamp;
+}
+
+export type PulseRepostType = 'none' | 'repost' | 'quote';
+
+export interface PulseItem {
+  id: string;
+  authorId: string;
+  authorUsername: string;
+  authorDisplayName: string;
+  authorAvatar?: string;
+  authorIsPrivate: boolean;
+  text: string;
+  mediaUrl?: string;
+  hashtags: string[];
+  repostType: PulseRepostType;
+  repostOfId?: string;
+  repostAuthorUsername?: string;
+  repostAuthorDisplayName?: string;
+  repostText?: string;
+  repostMediaUrl?: string;
+  likesCount: number;
+  repliesCount: number;
+  repostsCount: number;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+export interface PulseReplyItem {
+  id: string;
+  pulseId: string;
+  authorId: string;
+  authorUsername: string;
+  authorDisplayName: string;
+  authorAvatar?: string;
+  parentReplyId?: string;
+  content: string;
+  createdAt: Timestamp;
+}
+
+export interface TopicChannelItem {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  category: string;
+  isPublic: boolean;
+  createdBy: string;
+  createdByUsername: string;
+  messagesCount: number;
+  lastMessageText?: string;
+  lastMessageUsername?: string;
+  lastMessageAt?: Timestamp;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+export interface TopicMessageItem {
+  id: string;
+  channelId: string;
+  senderId: string;
+  senderUsername: string;
+  senderDisplayName: string;
+  senderAvatar?: string;
+  content: string;
+  mediaUrl?: string;
+  replyToId?: string;
+  replyToPreview?: string;
+  createdAt: Timestamp;
 }

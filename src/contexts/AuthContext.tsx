@@ -86,7 +86,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      const adminStatus = await checkIsAdmin(user.uid, user.email);
+      const adminStatus = await checkIsAdmin(user.uid, user.email, user.emailVerified);
       setIsAdmin(adminStatus);
 
       let profileLoaded = false;
@@ -239,7 +239,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await auth.currentUser.reload();
       await auth.currentUser.getIdToken(true);
       setFirebaseUser({ ...auth.currentUser } as User);
-      const adminStatus = await checkIsAdmin(auth.currentUser.uid, auth.currentUser.email);
+      const adminStatus = await checkIsAdmin(
+        auth.currentUser.uid,
+        auth.currentUser.email,
+        auth.currentUser.emailVerified
+      );
       setIsAdmin(adminStatus);
     }
   };

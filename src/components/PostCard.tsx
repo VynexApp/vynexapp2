@@ -21,7 +21,7 @@ import {
   togglePostLike,
   toggleSavePost,
 } from '../services/vynexService.ts';
-import { TranslateInline, VynexAvatar } from './VynexCommon.tsx';
+import { MediaImage, MediaVideo, TranslateInline, VynexAvatar } from './VynexCommon.tsx';
 
 export function PostCard({
   post,
@@ -43,7 +43,6 @@ export function PostCard({
   const [replyTo, setReplyTo] = useState<CommentItem | null>(null);
   const [showMenu, setShowMenu] = useState(false);
   const [feedback, setFeedback] = useState('');
-  const [mediaError, setMediaError] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -187,32 +186,36 @@ export function PostCard({
         </div>
       </div>
 
-      {/* Media */}
-      <div className="bg-neutral-100 dark:bg-neutral-950 relative">
-        {post.type === 'photo' ? (
-          mediaError ? (
-            <div className="aspect-[4/3] flex items-center justify-center text-xs text-neutral-500">
-              Media unavailable
-            </div>
-          ) : (
-            <img
+      {/* Media (for photo/video posts) */}
+      {post.type !== 'text' && post.mediaUrl && (
+        <div className="bg-neutral-100 dark:bg-neutral-950 relative">
+          {post.type === 'photo' ? (
+            <MediaImage
               src={post.mediaUrl}
               alt={post.caption || `Post by ${post.authorDisplayName}`}
-              referrerPolicy="no-referrer"
-              onError={() => setMediaError(true)}
               className="w-full max-h-[540px] object-cover"
+              fallbackClassName="w-full aspect-[4/3]"
             />
-          )
-        ) : (
-          <video
-            src={post.mediaUrl}
-            poster={post.thumbnailUrl || undefined}
-            controls
-            playsInline
-            className="w-full max-h-[540px] bg-black"
-          />
-        )}
-      </div>
+          ) : (
+            <MediaVideo
+              src={post.mediaUrl}
+              poster={post.thumbnailUrl || undefined}
+              controls
+              playsInline
+              className="w-full max-h-[540px] bg-black"
+            />
+          )}
+        </div>
+      )}
+
+      {post.type === 'text' && post.caption && (
+        <div className="px-4 pt-1 pb-2">
+          <p className="text-[15px] text-neutral-950 dark:text-neutral-50 leading-relaxed whitespace-pre-wrap">
+            {post.caption}
+          </p>
+          <TranslateInline text={post.caption} />
+        </div>
+      )}
 
       {/* Actions & Caption */}
       <div className="p-4 space-y-2.5">
@@ -266,7 +269,7 @@ export function PostCard({
 
         {feedback && <p className="text-xs text-emerald-600 dark:text-emerald-400">{feedback}</p>}
 
-        {post.caption && (
+        {post.type !== 'text' && post.caption && (
           <div>
             <p className="text-sm text-neutral-900 dark:text-neutral-100 leading-relaxed whitespace-pre-wrap">
               <span className="font-semibold mr-1.5">@{post.authorUsername}</span>

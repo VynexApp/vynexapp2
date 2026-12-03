@@ -1,7 +1,102 @@
-import React, { useState } from 'react';
-import { Check, Copy, Languages, Share2, ShieldCheck } from 'lucide-react';
-import { translateContent } from '../services/api.ts';
+import React, { useEffect, useState } from 'react';
+import { Check, Copy, ImageOff, Languages, Share2, ShieldCheck } from 'lucide-react';
+import { translateContent, useMediaSrc } from '../services/api.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
+
+export function MediaImage({
+  src,
+  alt,
+  className = '',
+  fallbackClassName = '',
+}: {
+  src?: string;
+  alt: string;
+  className?: string;
+  fallbackClassName?: string;
+}) {
+  const resolved = useMediaSrc(src);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [resolved]);
+
+  if (!src) return null;
+
+  if (!resolved && src.startsWith('firestore://media/')) {
+    return (
+      <div
+        className={`animate-pulse bg-neutral-200 dark:bg-neutral-800 ${fallbackClassName || className}`}
+        aria-label={alt}
+      />
+    );
+  }
+
+  if (failed || !resolved) {
+    return (
+      <div
+        className={`flex items-center justify-center bg-neutral-100 dark:bg-neutral-900 text-neutral-400 text-xs gap-1.5 ${
+          fallbackClassName || className
+        }`}
+      >
+        <ImageOff className="w-4 h-4" />
+        <span>Media unavailable</span>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={resolved}
+      alt={alt}
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className={className}
+    />
+  );
+}
+
+export function MediaVideo({
+  src,
+  poster,
+  className = '',
+  controls = true,
+  muted = false,
+  autoPlay = false,
+  loop = false,
+  playsInline = true,
+}: {
+  src?: string;
+  poster?: string;
+  className?: string;
+  controls?: boolean;
+  muted?: boolean;
+  autoPlay?: boolean;
+  loop?: boolean;
+  playsInline?: boolean;
+}) {
+  const resolved = useMediaSrc(src);
+  const resolvedPoster = useMediaSrc(poster);
+
+  if (!src) return null;
+
+  if (!resolved && src.startsWith('firestore://media/')) {
+    return <div className={`animate-pulse bg-neutral-900 ${className}`} />;
+  }
+
+  return (
+    <video
+      src={resolved}
+      poster={resolvedPoster || undefined}
+      controls={controls}
+      muted={muted}
+      autoPlay={autoPlay}
+      loop={loop}
+      playsInline={playsInline}
+      className={className}
+    />
+  );
+}
 
 export function VynexLogo({ size = 32, showWordmark = true }: { size?: number; showWordmark?: boolean }) {
   return (
@@ -47,7 +142,13 @@ export function VynexAvatar({
   online?: boolean;
   hasStory?: boolean;
 }) {
+  const resolvedSrc = useMediaSrc(src);
   const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [resolvedSrc]);
+
   const sizeClass = {
     xs: 'w-7 h-7 text-xs',
     sm: 'w-9 h-9 text-xs',
@@ -70,9 +171,9 @@ export function VynexAvatar({
           hasStory ? 'ring-2 ring-white dark:ring-neutral-950' : ''
         }`}
       >
-        {src && !imgError ? (
+        {resolvedSrc && !imgError ? (
           <img
-            src={src}
+            src={resolvedSrc}
             alt={name}
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}

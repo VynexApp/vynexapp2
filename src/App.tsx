@@ -8,6 +8,7 @@ import {
   Bell,
   Compass,
   Film,
+  Hash,
   Home,
   LogOut,
   MessageSquare,
@@ -38,23 +39,25 @@ import type {
 } from './types/vynex.ts';
 import { I18nProvider, useI18n } from './i18n/I18nContext.tsx';
 import { AuthProvider, useAuth } from './contexts/AuthContext.tsx';
-import { getOrCreateDirectConversation } from './services/vynexService.ts';
+import { adminToggleUserSuspension, getOrCreateDirectConversation } from './services/vynexService.ts';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { AuthFlow } from './components/AuthScreens.tsx';
 import { VynexAvatar, VynexLogo } from './components/VynexCommon.tsx';
 import { StoriesBar } from './components/StoriesBar.tsx';
 import { PostCard } from './components/PostCard.tsx';
-import { CreateModal } from './components/CreateModal.tsx';
+import { CreateModal, type CreateKind } from './components/CreateModal.tsx';
 import { ShortVideosView } from './components/ShortVideosView.tsx';
 import { MessagingView } from './components/MessagingView.tsx';
 import { CallOverlay, useWebRtcCalls } from './components/CallOverlay.tsx';
 import { ProfileView } from './components/ProfileView.tsx';
 import { ExploreView } from './components/ExploreView.tsx';
+import { SocialStreamView } from './components/SocialStreamView.tsx';
 import { NotificationsView, SettingsView } from './components/NotificationsAndSettingsView.tsx';
 import { AdminDashboardView } from './components/AdminDashboardView.tsx';
 
 type ActiveTab =
   | 'home'
+  | 'social'
   | 'explore'
   | 'videos'
   | 'messages'
@@ -62,8 +65,6 @@ type ActiveTab =
   | 'profile'
   | 'settings'
   | 'admin';
-
-type CreateKind = 'photo' | 'video' | 'short_video' | 'story';
 
 export default function App() {
   return (
@@ -78,8 +79,34 @@ export default function App() {
 }
 
 function VynexGate() {
-  const { firebaseUser, profile, account, authReady, logout } = useAuth();
+  const { firebaseUser, profile, account, isAdmin, authReady, logout } = useAuth();
   const { t } = useI18n();
+  const [restoringAdmin, setRestoringAdmin] = useState(false);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+
+  const isOwnerAdmin =
+    isAdmin ||
+    (firebaseUser?.email?.trim().toLowerCase() === 'zelalcitil21@gmail.com' &&
+      Boolean(firebaseUser.emailVerified));
+
+  useEffect(() => {
+    if (!firebaseUser?.emailVerified || !isOwnerAdmin || !profile?.isSuspended) return;
+    let active = true;
+    setRestoringAdmin(true);
+    setRestoreError(null);
+    adminToggleUserSuspension(profile.uid, false)
+      .catch((err) => {
+        if (active) {
+          setRestoreError(err instanceof Error ? err.message : 'Askı kaldırılamadı.');
+        }
+      })
+      .finally(() => {
+        if (active) setRestoringAdmin(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [firebaseUser?.emailVerified, isOwnerAdmin, profile?.uid, profile?.isSuspended]);
 
   if (!authReady) {
     return (
@@ -99,17 +126,46 @@ function VynexGate() {
       <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950 flex items-center justify-center p-6">
         <div className="max-w-md w-full rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-8 text-center space-y-4">
           <ShieldAlert className="w-10 h-10 text-rose-500 mx-auto" />
-          <h1 className="font-display text-xl font-bold">Account Suspended</h1>
+          <h1 className="font-display text-xl font-bold">
+            {isOwnerAdmin ? 'Yönetici Hesabı Askıya Alındı' : 'Account Suspended'}
+          </h1>
           <p className="text-sm text-neutral-600 dark:text-neutral-400">
-            Your VYNEX account (@{profile.username}) has been suspended by a platform administrator.
+            {isOwnerAdmin
+              ? `Yönetici hesabınız (@${profile.username}) yanlışlıkla askıya alındı. Aşağıdaki buton ile hesabınızı hemen geri açabilirsiniz.`
+              : `Your VYNEX account (@${profile.username}) has been suspended by a platform administrator.`}
           </p>
-          <button
-            type="button"
-            onClick={logout}
-            className="px-4 py-2.5 rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-sm font-semibold cursor-pointer"
-          >
-            {t('nav.logout')}
-          </button>
+          {restoreError && (
+            <p className="text-xs text-rose-600 dark:text-rose-400">{restoreError}</p>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {isOwnerAdmin && (
+              <button
+                type="button"
+                disabled={restoringAdmin}
+                onClick={async () => {
+                  setRestoringAdmin(true);
+                  setRestoreError(null);
+                  try {
+                    await adminToggleUserSuspension(profile.uid, false);
+                  } catch (err) {
+                    setRestoreError(err instanceof Error ? err.message : 'Askı kaldırılamadı.');
+                  } finally {
+                    setRestoringAdmin(false);
+                  }
+                }}
+                className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer"
+              >
+                {restoringAdmin ? t('common.loading') : 'Hesap Askısını Kaldır'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={logout}
+              className="px-4 py-2.5 rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-sm font-semibold cursor-pointer"
+            >
+              {t('nav.logout')}
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -445,6 +501,12 @@ function VynexWorkspace({ currentUser }: { currentUser: PublicProfile }) {
               onClick={() => setTab('home')}
             />
             <SidebarNavButton
+              active={tab === 'social'}
+              icon={<Hash className="w-5 h-5" />}
+              label={t('nav.social', 'Sosyal Akış')}
+              onClick={() => setTab('social')}
+            />
+            <SidebarNavButton
               active={tab === 'explore'}
               icon={<Compass className="w-5 h-5" />}
               label={t('nav.explore')}
@@ -534,6 +596,14 @@ function VynexWorkspace({ currentUser }: { currentUser: PublicProfile }) {
         <div className="flex items-center gap-1">
           <button
             type="button"
+            onClick={() => setCreateKind('photo')}
+            aria-label={t('nav.create')}
+            className="p-2 rounded-xl text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 cursor-pointer"
+          >
+            <PlusSquare className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
             onClick={() => setTab('videos')}
             aria-label={t('nav.videos')}
             className={`p-2 rounded-xl cursor-pointer ${
@@ -584,7 +654,7 @@ function VynexWorkspace({ currentUser }: { currentUser: PublicProfile }) {
       <main className="flex-1 min-w-0 pb-20 md:pb-8">
         <div
           className={`mx-auto px-4 sm:px-6 pt-5 ${
-            tab === 'messages' || tab === 'admin' ? 'max-w-6xl' : 'max-w-3xl'
+            tab === 'social' || tab === 'messages' || tab === 'admin' ? 'max-w-6xl' : 'max-w-3xl'
           }`}
         >
           {callError && (
@@ -694,6 +764,14 @@ function VynexWorkspace({ currentUser }: { currentUser: PublicProfile }) {
             </div>
           )}
 
+          {tab === 'social' && (
+            <SocialStreamView
+              currentUser={currentUser}
+              followingMap={followingMap}
+              onSelectUser={openUserProfile}
+            />
+          )}
+
           {tab === 'explore' && (
             <ExploreView
               posts={posts}
@@ -761,6 +839,12 @@ function VynexWorkspace({ currentUser }: { currentUser: PublicProfile }) {
           onClick={() => setTab('home')}
         />
         <MobileNavButton
+          active={tab === 'social'}
+          icon={<Hash className="w-5 h-5" />}
+          label={t('nav.social', 'Sosyal Akış')}
+          onClick={() => setTab('social')}
+        />
+        <MobileNavButton
           active={tab === 'explore'}
           icon={<Compass className="w-5 h-5" />}
           label={t('nav.explore')}
@@ -768,12 +852,6 @@ function VynexWorkspace({ currentUser }: { currentUser: PublicProfile }) {
             setExploreTag('');
             setTab('explore');
           }}
-        />
-        <MobileNavButton
-          active={false}
-          icon={<PlusSquare className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />}
-          label={t('nav.create')}
-          onClick={() => setCreateKind('photo')}
         />
         <MobileNavButton
           active={tab === 'messages'}

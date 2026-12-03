@@ -28,11 +28,15 @@ import type {
   PostType,
   PrivateAccount,
   PublicProfile,
+  PulseItem,
+  PulseReplyItem,
   ReportItem,
   StoryItem,
   StoryPrivacy,
   StoryType,
   StoryViewItem,
+  TopicChannelItem,
+  TopicMessageItem,
 } from '../types/vynex.ts';
 
 export function randomId(prefix = 'vx'): string {
@@ -203,8 +207,13 @@ export async function getPrivateAccount(uid: string): Promise<PrivateAccount | n
   }
 }
 
-export async function checkIsAdmin(uid: string, email?: string | null): Promise<boolean> {
-  if (email === 'zelalcitil21@gmail.com' && auth.currentUser?.emailVerified) return true;
+export async function checkIsAdmin(
+  uid: string,
+  email?: string | null,
+  emailVerified?: boolean
+): Promise<boolean> {
+  const verified = emailVerified ?? auth.currentUser?.emailVerified ?? false;
+  if (email?.trim().toLowerCase() === 'zelalcitil21@gmail.com' && verified) return true;
   try {
     const snap = await getDoc(doc(db, 'admins', uid));
     return snap.exists();
@@ -1068,7 +1077,7 @@ export async function markAllNotificationsRead(ids: string[]): Promise<void> {
 
 export async function submitReport(params: {
   reporterId: string;
-  targetType: 'user' | 'post' | 'comment';
+  targetType: 'user' | 'post' | 'comment' | 'pulse' | 'topic_message';
   targetId: string;
   reason: string;
 }): Promise<void> {
@@ -1129,5 +1138,464 @@ export async function adminUpdateReportStatus(
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `reports/${reportId}`);
+  }
+}
+
+// =========================================================================
+// TWITTER-STYLE SOCIAL STREAM (PULSES) & PUBLIC TOPIC CHAT CHANNELS
+// =========================================================================
+
+export function extractHashtagsFromText(text: string): string[] {
+  const matches = text.match(/#([a-zA-Z0-9_çğıöşüÇĞİÖŞÜ]+)/g) || [];
+  const unique = new Set<string>();
+  for (const raw of matches) {
+    const clean = raw.slice(1).toLowerCase().trim();
+    if (clean) unique.add(clean);
+    if (unique.size >= 10) break;
+  }
+  return Array.from(unique);
+}
+
+export async function createPulse(params: {
+  author: PublicProfile;
+  text: string;
+  mediaUrl?: string;
+  extraHashtags?: string[];
+  quoteOf?: PulseItem;
+}): Promise<string> {
+  const pulseId = randomId('pls');
+  const trimmedText = params.text.trim().slice(0, 500);
+  const extracted = extractHashtagsFromText(trimmedText);
+  const combinedTags = Array.from(
+    new Set([
+      ...extracted,
+      ...(params.extraHashtags || []).map((t) => t.replace(/^#/, '').trim().toLowerCase()).filter(Boolean),
+    ])
+  ).slice(0, 10);
+
+  const isQuote = Boolean(params.quoteOf);
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'pulses', pulseId), {
+      id: pulseId,
+      authorId: params.author.uid,
+      authorUsername: params.author.username,
+      authorDisplayName: params.author.displayName,
+      authorAvatar: params.author.avatarUrl || '',
+      authorIsPrivate: params.author.isPrivate,
+      text: trimmedText,
+      mediaUrl: (params.mediaUrl || '').slice(0, 1000),
+      hashtags: combinedTags,
+      repostType: isQuote ? 'quote' : 'none',
+      ...(params.quoteOf
+        ? {
+            repostOfId: params.quoteOf.id,
+            repostAuthorUsername: params.quoteOf.authorUsername,
+            repostAuthorDisplayName: params.quoteOf.authorDisplayName,
+            repostText: (params.quoteOf.text || '').slice(0, 500),
+            repostMediaUrl: (params.quoteOf.mediaUrl || '').slice(0, 1000),
+          }
+        : {}),
+      likesCount: 0,
+      repliesCount: 0,
+      repostsCount: 0,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    if (params.quoteOf) {
+      batch.update(doc(db, 'pulses', params.quoteOf.id), {
+        repostsCount: (params.quoteOf.repostsCount || 0) + 1,
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    await batch.commit();
+
+    if (params.quoteOf && params.quoteOf.authorId !== params.author.uid) {
+      await createNotification({
+        userId: params.quoteOf.authorId,
+        actor: params.author,
+        type: 'pulse_repost',
+        entityId: pulseId,
+        title: `@${params.author.username} quoted your post`,
+        body: trimmedText.slice(0, 140),
+      });
+    }
+
+    return pulseId;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `pulses/${pulseId}`);
+  }
+}
+
+export async function toggleSimpleRepost(
+  original: PulseItem,
+  actor: PublicProfile,
+  existingRepost?: PulseItem
+): Promise<boolean> {
+  try {
+    const batch = writeBatch(db);
+    if (existingRepost) {
+      batch.delete(doc(db, 'pulses', existingRepost.id));
+      batch.update(doc(db, 'pulses', original.id), {
+        repostsCount: Math.max(0, (original.repostsCount || 1) - 1),
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+      return false;
+    }
+
+    const repostId = randomId('rps');
+    batch.set(doc(db, 'pulses', repostId), {
+      id: repostId,
+      authorId: actor.uid,
+      authorUsername: actor.username,
+      authorDisplayName: actor.displayName,
+      authorAvatar: actor.avatarUrl || '',
+      authorIsPrivate: actor.isPrivate,
+      text: '',
+      mediaUrl: '',
+      hashtags: (original.hashtags || []).slice(0, 10),
+      repostType: 'repost',
+      repostOfId: original.id,
+      repostAuthorUsername: original.authorUsername,
+      repostAuthorDisplayName: original.authorDisplayName,
+      repostText: (original.text || '').slice(0, 500),
+      repostMediaUrl: (original.mediaUrl || '').slice(0, 1000),
+      likesCount: 0,
+      repliesCount: 0,
+      repostsCount: 0,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    batch.update(doc(db, 'pulses', original.id), {
+      repostsCount: (original.repostsCount || 0) + 1,
+      updatedAt: serverTimestamp(),
+    });
+
+    await batch.commit();
+
+    if (original.authorId !== actor.uid) {
+      await createNotification({
+        userId: original.authorId,
+        actor,
+        type: 'pulse_repost',
+        entityId: original.id,
+        title: `@${actor.username} reposted your update`,
+        body: (original.text || '').slice(0, 120),
+      });
+    }
+    return true;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `pulses/${original.id}`);
+  }
+}
+
+export async function deletePulse(pulseId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'pulses', pulseId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `pulses/${pulseId}`);
+  }
+}
+
+export async function togglePulseLike(
+  pulse: PulseItem,
+  actor: PublicProfile,
+  currentlyLiked: boolean
+): Promise<boolean> {
+  const likeRef = doc(db, 'pulses', pulse.id, 'likes', actor.uid);
+  const pulseRef = doc(db, 'pulses', pulse.id);
+  try {
+    const batch = writeBatch(db);
+    if (currentlyLiked) {
+      batch.delete(likeRef);
+      batch.update(pulseRef, {
+        likesCount: Math.max(0, (pulse.likesCount || 1) - 1),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      batch.set(likeRef, {
+        userId: actor.uid,
+        pulseId: pulse.id,
+        createdAt: serverTimestamp(),
+      });
+      batch.update(pulseRef, {
+        likesCount: (pulse.likesCount || 0) + 1,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+
+    if (!currentlyLiked && pulse.authorId !== actor.uid) {
+      await createNotification({
+        userId: pulse.authorId,
+        actor,
+        type: 'pulse_like',
+        entityId: pulse.id,
+        title: `@${actor.username} liked your post`,
+        body: (pulse.text || pulse.repostText || '').slice(0, 120),
+      });
+    }
+    return !currentlyLiked;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `pulses/${pulse.id}/likes/${actor.uid}`);
+  }
+}
+
+export async function addPulseReply(params: {
+  pulse: PulseItem;
+  author: PublicProfile;
+  content: string;
+  parentReplyId?: string;
+}): Promise<void> {
+  const replyId = randomId('prp');
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'pulses', params.pulse.id, 'replies', replyId), {
+      id: replyId,
+      pulseId: params.pulse.id,
+      authorId: params.author.uid,
+      authorUsername: params.author.username,
+      authorDisplayName: params.author.displayName,
+      authorAvatar: params.author.avatarUrl || '',
+      parentReplyId: params.parentReplyId || '',
+      content: params.content.trim().slice(0, 500),
+      createdAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'pulses', params.pulse.id), {
+      repliesCount: (params.pulse.repliesCount || 0) + 1,
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+
+    if (params.pulse.authorId !== params.author.uid) {
+      await createNotification({
+        userId: params.pulse.authorId,
+        actor: params.author,
+        type: 'pulse_reply',
+        entityId: params.pulse.id,
+        title: `@${params.author.username} replied to you`,
+        body: params.content.slice(0, 140),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `pulses/${params.pulse.id}/replies/${replyId}`);
+  }
+}
+
+export async function deletePulseReply(pulse: PulseItem, replyId: string): Promise<void> {
+  try {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'pulses', pulse.id, 'replies', replyId));
+    batch.update(doc(db, 'pulses', pulse.id), {
+      repliesCount: Math.max(0, (pulse.repliesCount || 1) - 1),
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `pulses/${pulse.id}/replies/${replyId}`);
+  }
+}
+
+export async function fetchPulseReplies(pulseId: string): Promise<PulseReplyItem[]> {
+  try {
+    const snap = await getDocs(
+      query(collection(db, 'pulses', pulseId, 'replies'), where('pulseId', '==', pulseId), limit(100))
+    );
+    return snap.docs
+      .map((d) => d.data() as PulseReplyItem)
+      .sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, `pulses/${pulseId}/replies`);
+  }
+}
+
+const STARTER_TOPIC_CHANNELS: Array<{
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  category: string;
+}> = [
+  {
+    id: 'ch_genel_sohbet',
+    slug: 'genel-sohbet',
+    title: 'Genel Sohbet',
+    description: 'Toplulukla tanışma, günlük konular ve serbest sohbet odası.',
+    category: 'Genel',
+  },
+  {
+    id: 'ch_teknoloji',
+    slug: 'teknoloji',
+    title: 'Teknoloji & Yazılım',
+    description: 'Yapay zeka, uygulamalar, donanım ve geliştirme sohbetleri.',
+    category: 'Teknoloji',
+  },
+  {
+    id: 'ch_gundem',
+    slug: 'gundem',
+    title: 'Gündem & Kültür',
+    description: 'Günün öne çıkan başlıkları, fikir paylaşımları ve tartışmalar.',
+    category: 'Gündem',
+  },
+  {
+    id: 'ch_muzik',
+    slug: 'muzik-sanat',
+    title: 'Müzik & Sanat',
+    description: 'Şarkı önerileri, albümler, film ve tasarım sohbetleri.',
+    category: 'Kültür',
+  },
+  {
+    id: 'ch_oyun',
+    slug: 'oyun-dunyasi',
+    title: 'Oyun Dünyası',
+    description: 'Oyun tavsiyeleri, e-spor ve takım arkadaşları bulma kanalı.',
+    category: 'Oyun',
+  },
+];
+
+export async function ensureStarterTopicChannels(actor: PublicProfile): Promise<void> {
+  try {
+    const existingSnap = await getDocs(
+      query(collection(db, 'topicChannels'), where('isPublic', '==', true), limit(1))
+    );
+    if (!existingSnap.empty) return;
+
+    const batch = writeBatch(db);
+    for (const ch of STARTER_TOPIC_CHANNELS) {
+      batch.set(doc(db, 'topicChannels', ch.id), {
+        id: ch.id,
+        slug: ch.slug,
+        title: ch.title,
+        description: ch.description,
+        category: ch.category,
+        isPublic: true,
+        createdBy: actor.uid,
+        createdByUsername: actor.username,
+        messagesCount: 0,
+        lastMessageText: '',
+        lastMessageUsername: '',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+  } catch {
+    // Starter channels may already be seeded concurrently by another user
+  }
+}
+
+function toTopicSlug(rawTitle: string): string {
+  const map: Record<string, string> = {
+    ç: 'c',
+    ğ: 'g',
+    ı: 'i',
+    İ: 'i',
+    ö: 'o',
+    ş: 's',
+    ü: 'u',
+  };
+  const ascii = rawTitle
+    .trim()
+    .toLowerCase()
+    .replace(/[çğıİöşü]/g, (c) => map[c] || c)
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 34);
+  return ascii.length >= 2 ? ascii : `oda-${Date.now().toString(36)}`;
+}
+
+export async function createTopicChannel(params: {
+  creator: PublicProfile;
+  title: string;
+  description: string;
+  category: string;
+}): Promise<TopicChannelItem> {
+  const channelId = randomId('ch');
+  const slug = toTopicSlug(params.title);
+  try {
+    const ref = doc(db, 'topicChannels', channelId);
+    await setDoc(ref, {
+      id: channelId,
+      slug,
+      title: params.title.trim().slice(0, 60),
+      description: params.description.trim().slice(0, 240),
+      category: params.category.trim().slice(0, 32) || 'Genel',
+      isPublic: true,
+      createdBy: params.creator.uid,
+      createdByUsername: params.creator.username,
+      messagesCount: 0,
+      lastMessageText: '',
+      lastMessageUsername: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    const snap = await getDoc(ref);
+    return snap.data() as TopicChannelItem;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `topicChannels/${channelId}`);
+  }
+}
+
+export async function sendTopicMessage(params: {
+  channel: TopicChannelItem;
+  sender: PublicProfile;
+  content: string;
+  mediaUrl?: string;
+  replyTo?: TopicMessageItem | null;
+}): Promise<void> {
+  const msgId = randomId('tmsg');
+  const cleanContent = params.content.trim().slice(0, 1500);
+  if (!cleanContent && !params.mediaUrl) return;
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'topicChannels', params.channel.id, 'messages', msgId), {
+      id: msgId,
+      channelId: params.channel.id,
+      senderId: params.sender.uid,
+      senderUsername: params.sender.username,
+      senderDisplayName: params.sender.displayName,
+      senderAvatar: params.sender.avatarUrl || '',
+      content: cleanContent,
+      mediaUrl: (params.mediaUrl || '').slice(0, 1000),
+      replyToId: params.replyTo?.id || '',
+      replyToPreview: params.replyTo
+        ? `@${params.replyTo.senderUsername}: ${(params.replyTo.content || '[Photo]').slice(0, 120)}`
+        : '',
+      createdAt: serverTimestamp(),
+    });
+
+    batch.update(doc(db, 'topicChannels', params.channel.id), {
+      messagesCount: (params.channel.messagesCount || 0) + 1,
+      lastMessageText: (cleanContent || '[Photo]').slice(0, 200),
+      lastMessageUsername: params.sender.username,
+      lastMessageAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.CREATE,
+      `topicChannels/${params.channel.id}/messages/${msgId}`
+    );
+  }
+}
+
+export async function deleteTopicMessage(channelId: string, messageId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'topicChannels', channelId, 'messages', messageId));
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.DELETE,
+      `topicChannels/${channelId}/messages/${messageId}`
+    );
   }
 }

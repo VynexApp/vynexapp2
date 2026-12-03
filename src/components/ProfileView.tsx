@@ -31,7 +31,7 @@ import {
   updateMyProfile,
 } from '../services/vynexService.ts';
 import { PostCard } from './PostCard.tsx';
-import { TranslateInline, VynexAvatar, VynexIdCard } from './VynexCommon.tsx';
+import { MediaImage, TranslateInline, VynexAvatar, VynexIdCard } from './VynexCommon.tsx';
 
 export function ProfileView({
   targetProfile,
@@ -90,7 +90,9 @@ export function ProfileView({
     }
   }, [isOwn, currentUser.uid, targetProfile.uid]);
 
-  const userPosts = allPosts.filter((p) => p.authorId === targetProfile.uid && p.type === 'photo');
+  const userPosts = allPosts.filter(
+    (p) => p.authorId === targetProfile.uid && (p.type === 'photo' || p.type === 'text')
+  );
   const userVideos = allPosts.filter(
     (p) => p.authorId === targetProfile.uid && (p.type === 'video' || p.type === 'short_video')
   );
@@ -131,11 +133,11 @@ export function ProfileView({
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
         <div className="h-40 sm:h-52 bg-neutral-200 dark:bg-neutral-800 relative">
           {targetProfile.coverUrl && (
-            <img
+            <MediaImage
               src={targetProfile.coverUrl}
               alt={`${targetProfile.displayName} cover`}
-              referrerPolicy="no-referrer"
               className="w-full h-full object-cover"
+              fallbackClassName="w-full h-full"
             />
           )}
         </div>

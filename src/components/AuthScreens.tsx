@@ -110,7 +110,7 @@ export function AuthFlow() {
                 <button
                   type="button"
                   onClick={() => setStep('login')}
-                  className="hidden sm:inline-flex px-4 py-2 rounded-xl border border-neutral-200 dark:border-neutral-800 text-xs font-semibold hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex px-3.5 py-2 rounded-xl border border-neutral-200 dark:border-neutral-800 text-xs font-semibold hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   {t('auth.signIn')}
                 </button>
@@ -439,14 +439,32 @@ function EmailAuthForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needsEmailProviderSetup, setNeedsEmailProviderSetup] = useState(false);
+  const [popupBlockedHint, setPopupBlockedHint] = useState(false);
 
   const handleGoogle = async () => {
     setError(null);
+    setPopupBlockedHint(false);
     setLoading(true);
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Google Sign-In failed');
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/unauthorized-domain') {
+        setError(
+          `Bu alan adı (${window.location.hostname}) Firebase Yetkili Alan Adları listesinde ekli değil. E-posta ve şifre ile giriş yapabilir veya uygulamayı yeni sekmede açabilirsiniz.`
+        );
+        setPopupBlockedHint(true);
+      } else if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request' ||
+        code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        setError('Google giriş penceresi tarayıcı/çerçeve tarafından engellendi. Aşağıdaki bağlantı ile yeni sekmede açıp tekrar deneyin.');
+        setPopupBlockedHint(true);
+      } else {
+        setError(err instanceof Error ? err.message : 'Google Sign-In failed');
+      }
     } finally {
       setLoading(false);
     }
@@ -456,6 +474,7 @@ function EmailAuthForm({
     e.preventDefault();
     setError(null);
     setNeedsEmailProviderSetup(false);
+    setPopupBlockedHint(false);
 
     if (!email.trim() || !password) {
       setError('Please enter your email and password.');
@@ -485,6 +504,8 @@ function EmailAuthForm({
       if (code === 'auth/operation-not-allowed') {
         setNeedsEmailProviderSetup(true);
         setError('Email/Password sign-in is not yet enabled in this Firebase project.');
+      } else if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+        setError('E-posta veya şifre hatalı (hesabınızı Google ile açtıysanız yukarıdaki "Google ile devam et" butonunu kullanın veya "Şifremi unuttum" ile şifre belirleyin).');
       } else {
         setError(err instanceof Error ? err.message : 'Authentication failed');
       }
@@ -575,6 +596,16 @@ function EmailAuthForm({
               <p className="text-neutral-600 dark:text-neutral-300">
                 To enable Email/Password auth: Open Firebase Console → Authentication → Sign-in method → Enable Email/Password. You can also sign in immediately using Google Sign-In above.
               </p>
+            )}
+            {popupBlockedHint && typeof window !== 'undefined' && (
+              <a
+                href={window.location.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-block font-semibold text-indigo-600 dark:text-indigo-400 underline"
+              >
+                Yeni sekmede aç
+              </a>
             )}
           </div>
         )}

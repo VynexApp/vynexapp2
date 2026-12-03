@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { Film, Image as ImageIcon, Sparkles, Upload, Video, X } from 'lucide-react';
+import { AlignLeft, Film, Image as ImageIcon, Sparkles, Upload, Video, X } from 'lucide-react';
 import type { PostType, PublicProfile, StoryPrivacy, StoryType } from '../types/vynex.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
 import { uploadMedia } from '../services/api.ts';
-import { createPost, createStory } from '../services/vynexService.ts';
+import { createPost, createStory, extractHashtagsFromText } from '../services/vynexService.ts';
 
-type CreateKind = 'photo' | 'video' | 'short_video' | 'story';
+export type CreateKind = 'text' | 'photo' | 'video' | 'short_video' | 'story';
 
 export function CreateModal({
   currentUser,
@@ -74,6 +74,37 @@ export function CreateModal({
       return;
     }
 
+    if (kind === 'text') {
+      if (!caption.trim()) {
+        setError('Please write something to publish.');
+        return;
+      }
+      setBusy(true);
+      try {
+        const manualTags = hashtags
+          .split(/[\s,]+/)
+          .map((s) => s.replace(/^#/, '').trim().toLowerCase())
+          .filter(Boolean);
+        const parsedTags = Array.from(
+          new Set([...extractHashtagsFromText(caption), ...manualTags])
+        ).slice(0, 10);
+        await createPost({
+          author: currentUser,
+          type: 'text',
+          mediaUrl: '',
+          caption,
+          hashtags: parsedTags,
+        });
+        onCreated('text');
+        onClose();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Publish failed');
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
     if (!file) {
       setError('Please select a photo or video file.');
       return;
@@ -91,10 +122,13 @@ export function CreateModal({
           privacy: storyPrivacy,
         });
       } else {
-        const parsedTags = hashtags
+        const manualTags = hashtags
           .split(/[\s,]+/)
-          .map((s) => s.replace(/^#/, '').trim())
+          .map((s) => s.replace(/^#/, '').trim().toLowerCase())
           .filter(Boolean);
+        const parsedTags = Array.from(
+          new Set([...extractHashtagsFromText(caption), ...manualTags])
+        ).slice(0, 10);
         await createPost({
           author: currentUser,
           type: kind as PostType,
@@ -124,9 +158,10 @@ export function CreateModal({
 
         <form onSubmit={handlePublish} className="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
           {/* Type selector */}
-          <div className="grid grid-cols-4 gap-1.5 p-1 rounded-xl bg-neutral-100 dark:bg-neutral-800">
+          <div className="grid grid-cols-5 gap-1.5 p-1 rounded-xl bg-neutral-100 dark:bg-neutral-800">
             {[
               { id: 'photo' as const, label: t('create.photoPost'), icon: ImageIcon },
+              { id: 'text' as const, label: t('create.textPost', 'Text'), icon: AlignLeft },
               { id: 'video' as const, label: t('create.videoPost'), icon: Video },
               { id: 'short_video' as const, label: t('create.shortVideo'), icon: Film },
               { id: 'story' as const, label: t('create.story'), icon: Sparkles },
@@ -141,7 +176,7 @@ export function CreateModal({
                     setFile(null);
                     setPreviewUrl('');
                   }}
-                  className={`py-2 px-2 rounded-lg text-[11px] font-semibold flex flex-col items-center gap-1 transition-colors cursor-pointer ${
+                  className={`py-2 px-1.5 rounded-lg text-[11px] font-semibold flex flex-col items-center gap-1 transition-colors cursor-pointer ${
                     kind === item.id
                       ? 'bg-white dark:bg-neutral-950 text-indigo-600 dark:text-indigo-400 shadow-sm'
                       : 'text-neutral-600 dark:text-neutral-400'
@@ -182,7 +217,7 @@ export function CreateModal({
             </div>
           )}
 
-          {kind === 'story' && storyType === 'text' ? (
+          {kind === 'text' ? null : kind === 'story' && storyType === 'text' ? (
             <div className="space-y-3">
               <div
                 className="rounded-2xl p-6 text-white text-center min-h-[160px] flex items-center justify-center"
@@ -215,7 +250,7 @@ export function CreateModal({
                   <Upload className="w-6 h-6" />
                   <span className="text-xs font-medium">{t('create.selectFile')}</span>
                   <span className="text-[11px] text-neutral-400">
-                    {kind === 'photo' ? 'JPG, PNG, WEBP up to 25MB' : 'MP4, WEBM, MOV up to 25MB'}
+                    {kind === 'photo' ? 'JPG, PNG, WEBP up to 7 MB' : 'MP4, WEBM, MOV up to 7 MB'}
                   </span>
                 </div>
               )}

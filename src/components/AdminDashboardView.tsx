@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ShieldAlert, Trash2, UserCheck, UserX } from 'lucide-react';
 import type { PostItem, PublicProfile, ReportItem, StoryItem } from '../types/vynex.ts';
+import { useAuth } from '../contexts/AuthContext.tsx';
 import { useI18n } from '../i18n/I18nContext.tsx';
 import {
   adminDeletePost,
@@ -11,6 +12,7 @@ import {
 import { VynexAvatar } from './VynexCommon.tsx';
 
 export function AdminDashboardView() {
+  const { profile } = useAuth();
   const { t, formatNumber, formatDateTime } = useI18n();
   const [users, setUsers] = useState<PublicProfile[]>([]);
   const [posts, setPosts] = useState<PostItem[]>([]);
@@ -208,21 +210,27 @@ export function AdminDashboardView() {
                   <td className="py-3 px-4 text-right tabular-nums">{u.postsCount}</td>
                   <td className="py-3 px-4 text-right tabular-nums">{u.followersCount}</td>
                   <td className="py-3 px-4 text-right">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await adminToggleUserSuspension(u.uid, !u.isSuspended);
-                        await loadAdminData();
-                      }}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${
-                        u.isSuspended
-                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                          : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
-                      }`}
-                    >
-                      {u.isSuspended ? <UserCheck className="w-3.5 h-3.5" /> : <UserX className="w-3.5 h-3.5" />}
-                      {u.isSuspended ? t('admin.unsuspend') : t('admin.suspend')}
-                    </button>
+                    {u.uid === profile?.uid && !u.isSuspended ? (
+                      <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 font-medium">
+                        {t('admin.you', 'Yönetici (Siz)')}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await adminToggleUserSuspension(u.uid, !u.isSuspended);
+                          await loadAdminData();
+                        }}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${
+                          u.isSuspended
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                            : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+                        }`}
+                      >
+                        {u.isSuspended ? <UserCheck className="w-3.5 h-3.5" /> : <UserX className="w-3.5 h-3.5" />}
+                        {u.isSuspended ? t('admin.unsuspend') : t('admin.suspend')}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

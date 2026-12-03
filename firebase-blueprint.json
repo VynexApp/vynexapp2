@@ -86,8 +86,8 @@
         "authorDisplayName": { "type": "string", "minLength": 1, "maxLength": 60 },
         "authorAvatar": { "type": "string", "maxLength": 500 },
         "authorIsPrivate": { "type": "boolean" },
-        "type": { "type": "string", "enum": ["photo", "video", "short_video"] },
-        "mediaUrl": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "type": { "type": "string", "enum": ["text", "photo", "video", "short_video"] },
+        "mediaUrl": { "type": "string", "maxLength": 1000 },
         "thumbnailUrl": { "type": "string", "maxLength": 1000 },
         "caption": { "type": "string", "maxLength": 2000 },
         "hashtags": { "type": "array" },
@@ -299,7 +299,7 @@
         "actorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "actorUsername": { "type": "string", "maxLength": 30 },
         "actorAvatar": { "type": "string", "maxLength": 500 },
-        "type": { "type": "string", "enum": ["follow", "follow_request", "like", "comment", "story_reply", "message", "incoming_call", "missed_call", "group_invite"] },
+        "type": { "type": "string", "enum": ["follow", "follow_request", "like", "comment", "story_reply", "message", "incoming_call", "missed_call", "group_invite", "pulse_like", "pulse_reply", "pulse_repost"] },
         "entityId": { "type": "string", "maxLength": 128 },
         "title": { "type": "string", "minLength": 1, "maxLength": 120 },
         "body": { "type": "string", "maxLength": 300 },
@@ -316,7 +316,7 @@
       "properties": {
         "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "targetType": { "type": "string", "enum": ["user", "post", "comment"] },
+        "targetType": { "type": "string", "enum": ["user", "post", "comment", "pulse", "topic_message"] },
         "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "reason": { "type": "string", "minLength": 3, "maxLength": 500 },
         "status": { "type": "string", "enum": ["open", "resolved", "dismissed"] },
@@ -335,6 +335,129 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "email", "createdAt"]
+    },
+    "Media": {
+      "title": "Media",
+      "description": "Serverless client-uploaded media metadata record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mimeType": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "chunkCount": { "type": "integer" },
+        "totalBytes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "mimeType", "fileName", "chunkCount", "totalBytes", "createdAt"]
+    },
+    "MediaChunk": {
+      "title": "MediaChunk",
+      "description": "Base64 chunk of an uploaded media file.",
+      "type": "object",
+      "properties": {
+        "mediaId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "index": { "type": "integer" },
+        "data": { "type": "string", "minLength": 1, "maxLength": 750000 }
+      },
+      "required": ["mediaId", "index", "data"]
+    },
+    "Pulse": {
+      "title": "Pulse",
+      "description": "Twitter-style short text, photo, hashtag, repost, or quote social stream post.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUsername": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "authorDisplayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorAvatar": { "type": "string", "maxLength": 500 },
+        "authorIsPrivate": { "type": "boolean" },
+        "text": { "type": "string", "maxLength": 500 },
+        "mediaUrl": { "type": "string", "maxLength": 1000 },
+        "hashtags": { "type": "array" },
+        "repostType": { "type": "string", "enum": ["none", "repost", "quote"] },
+        "repostOfId": { "type": "string", "maxLength": 128 },
+        "repostAuthorUsername": { "type": "string", "maxLength": 30 },
+        "repostAuthorDisplayName": { "type": "string", "maxLength": 60 },
+        "repostText": { "type": "string", "maxLength": 500 },
+        "repostMediaUrl": { "type": "string", "maxLength": 1000 },
+        "likesCount": { "type": "integer" },
+        "repliesCount": { "type": "integer" },
+        "repostsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "authorId", "authorUsername", "authorDisplayName", "authorIsPrivate", "text", "hashtags", "repostType", "likesCount", "repliesCount", "repostsCount", "createdAt", "updatedAt"]
+    },
+    "PulseLike": {
+      "title": "PulseLike",
+      "description": "Per-user like record on a Pulse.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pulseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "pulseId", "createdAt"]
+    },
+    "PulseReply": {
+      "title": "PulseReply",
+      "description": "Threaded reply on a Pulse.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pulseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUsername": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "authorDisplayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorAvatar": { "type": "string", "maxLength": 500 },
+        "parentReplyId": { "type": "string", "maxLength": 128 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "pulseId", "authorId", "authorUsername", "authorDisplayName", "content", "createdAt"]
+    },
+    "TopicChannel": {
+      "title": "TopicChannel",
+      "description": "Public topic-based live chat channel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 240 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "isPublic": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByUsername": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "messagesCount": { "type": "integer" },
+        "lastMessageText": { "type": "string", "maxLength": 300 },
+        "lastMessageUsername": { "type": "string", "maxLength": 30 },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "title", "description", "category", "isPublic", "createdBy", "createdByUsername", "messagesCount", "createdAt", "updatedAt"]
+    },
+    "TopicMessage": {
+      "title": "TopicMessage",
+      "description": "Real-time message in a public topic chat channel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channelId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderUsername": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "senderDisplayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "senderAvatar": { "type": "string", "maxLength": 500 },
+        "content": { "type": "string", "maxLength": 1500 },
+        "mediaUrl": { "type": "string", "maxLength": 1000 },
+        "replyToId": { "type": "string", "maxLength": 128 },
+        "replyToPreview": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "channelId", "senderId", "senderUsername", "senderDisplayName", "content", "createdAt"]
     }
   },
   "firestore": {
@@ -417,6 +540,34 @@
     "/reports/{reportId}": {
       "schema": { "$ref": "#/entities/Report" },
       "description": "Content and user moderation reports."
+    },
+    "/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/Media" },
+      "description": "Client-uploaded media metadata."
+    },
+    "/media/{mediaId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/MediaChunk" },
+      "description": "Media binary chunks."
+    },
+    "/pulses/{pulseId}": {
+      "schema": { "$ref": "#/entities/Pulse" },
+      "description": "Twitter-style short text, photo, hashtag, and repost stream."
+    },
+    "/pulses/{pulseId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/PulseLike" },
+      "description": "Per-user likes on a Pulse."
+    },
+    "/pulses/{pulseId}/replies/{replyId}": {
+      "schema": { "$ref": "#/entities/PulseReply" },
+      "description": "Threaded replies on a Pulse."
+    },
+    "/topicChannels/{channelId}": {
+      "schema": { "$ref": "#/entities/TopicChannel" },
+      "description": "Public topic-based chat rooms."
+    },
+    "/topicChannels/{channelId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/TopicMessage" },
+      "description": "Live chat messages in a topic channel."
     }
   }
 }

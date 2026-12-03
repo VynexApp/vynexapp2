@@ -25,7 +25,7 @@ import { db, handleFirestoreError, OperationType } from '../lib/firebase.ts';
 import type { CallType, ConversationItem, MessageItem, MessageType, PublicProfile } from '../types/vynex.ts';
 import { useAuth } from '../contexts/AuthContext.tsx';
 import { useI18n } from '../i18n/I18nContext.tsx';
-import { uploadMedia } from '../services/api.ts';
+import { uploadMedia, useMediaSrc } from '../services/api.ts';
 import {
   createGroupConversation,
   deleteChatMessage,
@@ -36,7 +36,7 @@ import {
   sendMessage,
   updateGroupSettings,
 } from '../services/vynexService.ts';
-import { TranslateInline, VynexAvatar } from './VynexCommon.tsx';
+import { MediaImage, MediaVideo, TranslateInline, VynexAvatar } from './VynexCommon.tsx';
 
 export function MessagingView({
   conversations,
@@ -464,29 +464,21 @@ export function MessagingView({
                       )}
 
                       {m.type === 'image' && m.mediaUrl && (
-                        <img
+                        <MediaImage
                           src={m.mediaUrl}
                           alt={m.fileName || 'Image'}
-                          referrerPolicy="no-referrer"
                           className="rounded-xl max-h-64 object-cover mb-1.5"
+                          fallbackClassName="rounded-xl w-48 h-36 mb-1.5"
                         />
                       )}
                       {m.type === 'video' && m.mediaUrl && (
-                        <video src={m.mediaUrl} controls className="rounded-xl max-h-64 mb-1.5 bg-black" />
+                        <MediaVideo src={m.mediaUrl} controls className="rounded-xl max-h-64 mb-1.5 bg-black" />
                       )}
                       {m.type === 'voice' && m.mediaUrl && (
-                        <audio src={m.mediaUrl} controls className="max-w-full h-9 mb-1" />
+                        <MessageAudio src={m.mediaUrl} />
                       )}
                       {m.type === 'file' && m.mediaUrl && (
-                        <a
-                          href={m.mediaUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-2 underline text-xs mb-1"
-                        >
-                          <FileText className="w-4 h-4" />
-                          {m.fileName || m.content}
-                        </a>
+                        <MessageFileLink src={m.mediaUrl} label={m.fileName || m.content} />
                       )}
 
                       {(m.type === 'text' || m.type === 'story_reply') && (
@@ -1070,5 +1062,29 @@ function GroupInfoModal({
         )}
       </div>
     </div>
+  );
+}
+
+function MessageAudio({ src }: { src: string }) {
+  const resolved = useMediaSrc(src);
+  if (!resolved) {
+    return <div className="h-9 w-48 rounded-lg bg-black/15 dark:bg-white/10 animate-pulse mb-1" />;
+  }
+  return <audio src={resolved} controls className="max-w-full h-9 mb-1" />;
+}
+
+function MessageFileLink({ src, label }: { src: string; label: string }) {
+  const resolved = useMediaSrc(src);
+  return (
+    <a
+      href={resolved || '#'}
+      download={label}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-2 underline text-xs mb-1"
+    >
+      <FileText className="w-4 h-4" />
+      {label}
+    </a>
   );
 }
