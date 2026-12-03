@@ -702,14 +702,25 @@ function VynexWorkspace({ currentUser }: { currentUser: PublicProfile }) {
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setCreateKind('photo')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  {t('nav.create')}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setTab('social')}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-semibold cursor-pointer"
+                  >
+                    <Hash className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                    <span className="hidden sm:inline">{t('nav.social', 'Sosyal Akış')}</span>
+                    <span className="sm:hidden">Akış</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCreateKind('photo')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    {t('nav.create')}
+                  </button>
+                </div>
               </div>
 
               {/* Post Stream */}

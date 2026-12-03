@@ -1235,12 +1235,35 @@ export async function toggleSimpleRepost(
   actor: PublicProfile,
   existingRepost?: PulseItem
 ): Promise<boolean> {
+  const rootId =
+    original.repostType === 'repost' && original.repostOfId ? original.repostOfId : original.id;
+  const rootAuthorUsername =
+    original.repostType === 'repost' && original.repostAuthorUsername
+      ? original.repostAuthorUsername
+      : original.authorUsername;
+  const rootAuthorDisplayName =
+    original.repostType === 'repost' && original.repostAuthorDisplayName
+      ? original.repostAuthorDisplayName
+      : original.authorDisplayName;
+  const rootText =
+    original.repostType === 'repost' ? original.repostText || '' : original.text || '';
+  const rootMedia =
+    original.repostType === 'repost' ? original.repostMediaUrl || '' : original.mediaUrl || '';
+
   try {
+    let currentRootReposts = original.repostsCount || 0;
+    if (rootId !== original.id) {
+      const rootSnap = await getDoc(doc(db, 'pulses', rootId));
+      if (rootSnap.exists()) {
+        currentRootReposts = (rootSnap.data() as PulseItem).repostsCount || 0;
+      }
+    }
+
     const batch = writeBatch(db);
     if (existingRepost) {
       batch.delete(doc(db, 'pulses', existingRepost.id));
-      batch.update(doc(db, 'pulses', original.id), {
-        repostsCount: Math.max(0, (original.repostsCount || 1) - 1),
+      batch.update(doc(db, 'pulses', rootId), {
+        repostsCount: Math.max(0, currentRootReposts - 1),
         updatedAt: serverTimestamp(),
       });
       await batch.commit();
@@ -1259,11 +1282,11 @@ export async function toggleSimpleRepost(
       mediaUrl: '',
       hashtags: (original.hashtags || []).slice(0, 10),
       repostType: 'repost',
-      repostOfId: original.id,
-      repostAuthorUsername: original.authorUsername,
-      repostAuthorDisplayName: original.authorDisplayName,
-      repostText: (original.text || '').slice(0, 500),
-      repostMediaUrl: (original.mediaUrl || '').slice(0, 1000),
+      repostOfId: rootId,
+      repostAuthorUsername: rootAuthorUsername,
+      repostAuthorDisplayName: rootAuthorDisplayName,
+      repostText: rootText.slice(0, 500),
+      repostMediaUrl: rootMedia.slice(0, 1000),
       likesCount: 0,
       repliesCount: 0,
       repostsCount: 0,
@@ -1271,8 +1294,8 @@ export async function toggleSimpleRepost(
       updatedAt: serverTimestamp(),
     });
 
-    batch.update(doc(db, 'pulses', original.id), {
-      repostsCount: (original.repostsCount || 0) + 1,
+    batch.update(doc(db, 'pulses', rootId), {
+      repostsCount: currentRootReposts + 1,
       updatedAt: serverTimestamp(),
     });
 
@@ -1283,14 +1306,14 @@ export async function toggleSimpleRepost(
         userId: original.authorId,
         actor,
         type: 'pulse_repost',
-        entityId: original.id,
+        entityId: rootId,
         title: `@${actor.username} reposted your update`,
-        body: (original.text || '').slice(0, 120),
+        body: rootText.slice(0, 120),
       });
     }
     return true;
   } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, `pulses/${original.id}`);
+    handleFirestoreError(err, OperationType.WRITE, `pulses/${rootId}`);
   }
 }
 

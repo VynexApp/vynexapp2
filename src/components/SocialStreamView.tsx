@@ -186,6 +186,18 @@ export function SocialStreamView({
     [channels, selectedChannelId]
   );
 
+  useEffect(() => {
+    if (
+      subView === 'channels' &&
+      !selectedChannelId &&
+      channels.length > 0 &&
+      typeof window !== 'undefined' &&
+      window.innerWidth >= 1024
+    ) {
+      setSelectedChannelId(channels[0].id);
+    }
+  }, [subView, selectedChannelId, channels]);
+
   return (
     <div className="space-y-5 pb-10">
       {/* Top Subview Toolbar */}
