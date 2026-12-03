@@ -204,7 +204,7 @@ export function AuthFlow() {
           <div className="lg:col-span-7 flex">
             <div className="relative w-full rounded-3xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-900 min-h-[340px] lg:min-h-[540px]">
               <img
-                src="/src/assets/images/vynex_hero_welcome_1796324498557.jpg"
+                src={`${import.meta.env.BASE_URL}src/assets/images/vynex_hero_welcome_1796324498557.jpg`}
                 alt="International creators collaborating across VYNEX"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover"
@@ -237,7 +237,7 @@ export function AuthFlow() {
                   <article className="rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 flex flex-col">
                     <div className="aspect-[4/3] bg-neutral-100 dark:bg-neutral-900 overflow-hidden">
                       <img
-                        src="/src/assets/images/vynex_post_tokyo_1796324498305.jpg"
+                        src={`${import.meta.env.BASE_URL}src/assets/images/vynex_post_tokyo_1796324498305.jpg`}
                         alt="VYNEX Messaging and Real-Time Presence"
                         className="w-full h-full object-cover"
                       />
@@ -257,7 +257,7 @@ export function AuthFlow() {
                   <article className="rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 flex flex-col">
                     <div className="aspect-[4/3] bg-neutral-100 dark:bg-neutral-900 overflow-hidden">
                       <img
-                        src="/src/assets/images/vynex_post_alps_1796324498834.jpg"
+                        src={`${import.meta.env.BASE_URL}src/assets/images/vynex_post_alps_1796324498834.jpg`}
                         alt="VYNEX Profiles and 24-Hour Stories"
                         className="w-full h-full object-cover"
                       />
@@ -277,7 +277,7 @@ export function AuthFlow() {
                   <article className="rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 flex flex-col">
                     <div className="aspect-[4/3] bg-neutral-100 dark:bg-neutral-900 overflow-hidden">
                       <img
-                        src="/src/assets/images/vynex_post_studio_1796324499437.jpg"
+                        src={`${import.meta.env.BASE_URL}src/assets/images/vynex_post_studio_1796324499437.jpg`}
                         alt="VYNEX Short Videos and WebRTC Calls"
                         className="w-full h-full object-cover"
                       />
